@@ -1,0 +1,277 @@
+═══════════════════════════════════════════════════════════════════════════════
+                        APPLICATION ARCHITECTURE DIAGRAM
+═══════════════════════════════════════════════════════════════════════════════
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              USER INTERACTION                                │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                      │
+                                      ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                            MAIN ACTIVITY                                     │
+│  ┌────────────────────────────────────────────────────────────────────┐    │
+│  │  • Check overlay permission                                         │    │
+│  │  • Request permission (if needed)                                   │    │
+│  │  • Start/Stop OverlayService                                        │    │
+│  │  • Display status indicator                                         │    │
+│  └────────────────────────────────────────────────────────────────────┘    │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                      │
+                                      │ startForegroundService()
+                                      ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          OVERLAY SERVICE                                     │
+│  ┌────────────────────────────────────────────────────────────────────┐    │
+│  │  onCreate()                                                         │    │
+│  │  └─> Initialize WindowManager                                      │    │
+│  │                                                                      │    │
+│  │  onStartCommand()                                                   │    │
+│  │  ├─> Create notification                                           │    │
+│  │  ├─> Start foreground                                              │    │
+│  │  └─> Show overlay                                                  │    │
+│  │                                                                      │    │
+│  │  showOverlay()                                                      │    │
+│  │  ├─> Inflate overlay layout                                        │    │
+│  │  ├─> Configure window parameters                                   │    │
+│  │  ├─> Set window flags (CRITICAL!)                                  │    │
+│  │  ├─> Add view to WindowManager                                     │    │
+│  │  ├─> Setup UI listeners                                            │    │
+│  │  └─> Start auto-dismiss timer                                      │    │
+│  │                                                                      │    │
+│  │  dismissOverlay()                                                   │    │
+│  │  ├─> Cancel timer                                                  │    │
+│  │  ├─> Remove view from WindowManager                                │    │
+│  │  └─> Stop service                                                  │    │
+│  └────────────────────────────────────────────────────────────────────┘    │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                      │
+                                      │ addView()
+                                      ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          WINDOW MANAGER                                      │
+│  ┌────────────────────────────────────────────────────────────────────┐    │
+│  │  • Manages all windows in the system                               │    │
+│  │  • Controls window hierarchy (what's on top)                       │    │
+│  │  • Applies window parameters and flags                             │    │
+│  │  • Routes touch and key events                                     │    │
+│  └────────────────────────────────────────────────────────────────────┘    │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                      │
+                                      ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                        OVERLAY VIEW (ON SCREEN)                              │
+│  ┌────────────────────────────────────────────────────────────────────┐    │
+│  │                                                                      │    │
+│  │                          🔒 LOCK ICON                               │    │
+│  │                                                                      │    │
+│  │                       OVERLAY ACTIVE                                │    │
+│  │                                                                      │    │
+│  │              This overlay cannot be dismissed by:                   │    │
+│  │              • Back button                                          │    │
+│  │              • Home button                                          │    │
+│  │              • Recent apps                                          │    │
+│  │              • Gestures                                             │    │
+│  │                                                                      │    │
+│  │              ┌──────────────────────────┐                          │    │
+│  │              │ Auto-dismiss in: 30s     │                          │    │
+│  │              └──────────────────────────┘                          │    │
+│  │                                                                      │    │
+│  │              ┌──────────────────────────┐                          │    │
+│  │              │  ✓ DISMISS OVERLAY       │                          │    │
+│  │              └──────────────────────────┘                          │    │
+│  │                                                                      │    │
+│  │              Or unlock with PIN:                                    │    │
+│  │              ┌──────────┐  ┌────────┐                              │    │
+│  │              │ [PIN]    │  │ UNLOCK │                              │    │
+│  │              └──────────┘  └────────┘                              │    │
+│  │                                                                      │    │
+│  └────────────────────────────────────────────────────────────────────┘    │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                      │
+                                      │ Blocks all events
+                                      ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          EVENT INTERCEPTION                                  │
+│  ┌────────────────────────────────────────────────────────────────────┐    │
+│  │  Touch Events (OnTouchListener)                                     │    │
+│  │  └─> return true (consume event, don't propagate)                  │    │
+│  │                                                                      │    │
+│  │  Key Events (OnKeyListener)                                         │    │
+│  │  └─> return true (block back button, etc.)                         │    │
+│  │                                                                      │    │
+│  │  Window Flags                                                       │    │
+│  │  ├─> FLAG_NOT_TOUCH_MODAL (catch all touches)                      │    │
+│  │  ├─> FLAG_LAYOUT_IN_SCREEN (cover entire screen)                   │    │
+│  │  └─> FLAG_KEEP_SCREEN_ON (prevent sleep)                           │    │
+│  └────────────────────────────────────────────────────────────────────┘    │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════
+                            DATA FLOW DIAGRAM
+═══════════════════════════════════════════════════════════════════════════════
+
+USER ACTION                    SYSTEM RESPONSE
+───────────                    ───────────────
+
+1. Open App ──────────────────▶ MainActivity.onCreate()
+                                └─> Check permission
+                                └─> Update UI
+
+2. Request Permission ────────▶ Open Settings Intent
+                                └─> User grants permission
+                                └─> onActivityResult()
+                                └─> Update UI
+
+3. Activate Overlay ──────────▶ startForegroundService(OverlayService)
+                                └─> Service.onCreate()
+                                └─> Service.onStartCommand()
+                                    ├─> Create notification
+                                    ├─> startForeground()
+                                    └─> showOverlay()
+                                        ├─> Inflate layout
+                                        ├─> Configure params
+                                        ├─> WindowManager.addView()
+                                        └─> Start timer
+
+4. Try Back Button ───────────▶ OnKeyListener intercepts
+                                └─> return true (blocked!)
+
+5. Try Home Button ───────────▶ Window hierarchy blocks
+                                └─> Overlay stays on top
+
+6. Click Dismiss ─────────────▶ onClick listener
+                                └─> dismissOverlay()
+                                    ├─> Cancel timer
+                                    ├─> WindowManager.removeView()
+                                    └─> stopSelf()
+
+7. Enter PIN ─────────────────▶ Compare with CORRECT_PIN
+                                ├─> If match: dismissOverlay()
+                                └─> If no match: show error
+
+8. Wait 30 seconds ───────────▶ CountDownTimer.onFinish()
+                                └─> dismissOverlay()
+
+
+═══════════════════════════════════════════════════════════════════════════════
+                        PERMISSION FLOW DIAGRAM
+═══════════════════════════════════════════════════════════════════════════════
+
+START
+  │
+  ▼
+Check: Settings.canDrawOverlays() ──┬─ YES ──▶ Enable "Activate" button
+                                     │           │
+                                     │           ▼
+                                     │         User clicks "Activate"
+                                     │           │
+                                     │           ▼
+                                     │         Start OverlayService
+                                     │           │
+                                     │           ▼
+                                     │         Show overlay
+                                     │
+                                     └─ NO ───▶ Disable "Activate" button
+                                                 │
+                                                 ▼
+                                               User clicks "Request Permission"
+                                                 │
+                                                 ▼
+                                               Open Settings
+                                                 │
+                                                 ▼
+                                               User toggles ON
+                                                 │
+                                                 ▼
+                                               Return to app
+                                                 │
+                                                 ▼
+                                               onActivityResult()
+                                                 │
+                                                 ▼
+                                               Check permission again
+                                                 │
+                                                 ▼
+                                               Enable "Activate" button
+
+
+═══════════════════════════════════════════════════════════════════════════════
+                    WINDOW FLAGS EXPLANATION DIAGRAM
+═══════════════════════════════════════════════════════════════════════════════
+
+                          ┌─────────────────────┐
+                          │   OVERLAY WINDOW    │
+                          └─────────────────────┘
+                                    │
+                    ┌───────────────┼───────────────┐
+                    │               │               │
+                    ▼               ▼               ▼
+        ┌──────────────────┐  ┌──────────────┐  ┌──────────────────┐
+        │ FLAG_NOT_TOUCH_  │  │ FLAG_LAYOUT_ │  │ FLAG_KEEP_       │
+        │ MODAL            │  │ IN_SCREEN    │  │ SCREEN_ON        │
+        └──────────────────┘  └──────────────┘  └──────────────────┘
+                │                     │                   │
+                ▼                     ▼                   ▼
+        Catches ALL touches   Covers ENTIRE screen   Prevents sleep
+        even outside view     including status bar   while active
+                │                     │                   │
+                └─────────────────────┴───────────────────┘
+                                      │
+                                      ▼
+                          ┌─────────────────────┐
+                          │  UNBREAKABLE        │
+                          │  OVERLAY!           │
+                          └─────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════
+                        SERVICE LIFECYCLE DIAGRAM
+═══════════════════════════════════════════════════════════════════════════════
+
+MainActivity calls startForegroundService()
+  │
+  ▼
+OverlayService.onCreate()
+  │ (called once when service is created)
+  ├─> Initialize WindowManager
+  └─> Set isRunning = true
+  │
+  ▼
+OverlayService.onStartCommand()
+  │ (called every time service is started)
+  ├─> Create notification
+  ├─> startForeground(notification)
+  └─> showOverlay()
+  │
+  ▼
+Service runs in background
+  │ (keeps running until stopped)
+  ├─> Overlay is visible
+  ├─> Timer is ticking
+  └─> Events are being blocked
+  │
+  ▼
+dismissOverlay() is called
+  │ (via button, PIN, or timer)
+  ├─> Cancel timer
+  ├─> Remove overlay view
+  └─> stopSelf()
+  │
+  ▼
+OverlayService.onDestroy()
+  │ (cleanup)
+  ├─> Set isRunning = false
+  ├─> Remove view (if still attached)
+  └─> Cancel timer (if still running)
+  │
+  ▼
+Service stopped
+
+
+═══════════════════════════════════════════════════════════════════════════════
+
+Use these diagrams to explain the architecture during your interview!
+They make complex concepts easy to understand visually.
+
+═══════════════════════════════════════════════════════════════════════════════

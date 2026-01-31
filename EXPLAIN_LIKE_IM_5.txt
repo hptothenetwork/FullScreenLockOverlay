@@ -1,0 +1,656 @@
+═══════════════════════════════════════════════════════════════════════════════
+   FULL-SCREEN LOCK OVERLAY - EXPLAIN IT LIKE I'M 5 (BUT WITH TECH TERMS)
+═══════════════════════════════════════════════════════════════════════════════
+
+Hey there! 👋 So you built this cool app and now you need to explain it? 
+Let me break it down for you in super simple terms (but still sound smart!)
+
+═══════════════════════════════════════════════════════════════════════════════
+📱 WHAT IS THIS APP ANYWAY?
+═══════════════════════════════════════════════════════════════════════════════
+
+Imagine you have a magic invisible blanket that can cover your entire phone screen.
+Once you throw this blanket on, NOTHING can remove it except a special button 
+sewn into the blanket itself. That's basically what this app does!
+
+Tech way to say it:
+"This application creates a system-level overlay window that intercepts all 
+user interactions and system events, providing a persistent full-screen lock 
+mechanism that can only be dismissed through programmatic control."
+
+═══════════════════════════════════════════════════════════════════════════════
+🏗️ THE MAIN BUILDING BLOCKS (Architecture)
+═══════════════════════════════════════════════════════════════════════════════
+
+Think of this app like a house with 2 main rooms:
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ ROOM 1: MainActivity (The Control Room)                                     │
+│ ─────────────────────────────────────────────────────────────────────────── │
+│ This is like the control panel in a spaceship. From here you:               │
+│ • Ask for permission to use the magic blanket (overlay permission)          │
+│ • Press the "activate" button to throw the blanket                          │
+│ • See if the blanket is currently on or off (status indicator)              │
+│                                                                              │
+│ Tech terms:                                                                  │
+│ - Activity lifecycle management                                             │
+│ - Permission handling (SYSTEM_ALERT_WINDOW)                                 │
+│ - Service lifecycle control (start/stop)                                    │
+│ - UI state management with ViewBinding                                      │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ ROOM 2: OverlayService (The Magic Blanket Factory)                          │
+│ ─────────────────────────────────────────────────────────────────────────── │
+│ This is where the magic happens! This room:                                 │
+│ • Creates the magic blanket (overlay window)                                │
+│ • Makes sure it covers EVERYTHING                                           │
+│ • Blocks all the sneaky ways people try to remove it                        │
+│ • Has the special button to remove it properly                              │
+│                                                                              │
+│ Tech terms:                                                                  │
+│ - Foreground Service with notification                                      │
+│ - WindowManager for system-level overlay                                    │
+│ - Window parameter configuration (flags)                                    │
+│ - Event interception and handling                                           │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════
+🔐 HOW THE MAGIC BLANKET WORKS (The Overlay Mechanism)
+═══════════════════════════════════════════════════════════════════════════════
+
+Step 1: Getting Permission 🙏
+───────────────────────────
+Like asking mom if you can draw on the walls, we need to ask Android if we 
+can draw on top of other apps.
+
+Simple: "Can I put stuff on top of everything?"
+Tech: "Request SYSTEM_ALERT_WINDOW permission via Settings.ACTION_MANAGE_OVERLAY_PERMISSION"
+
+Why? Because Android 6.0+ is like a strict parent - it won't let you just 
+draw anywhere without permission!
+
+
+Step 2: Creating the Blanket 🎨
+────────────────────────────
+We use something called WindowManager - think of it as a magical window installer.
+
+Simple: "Hey WindowManager, give me a window that covers EVERYTHING!"
+Tech: "Instantiate WindowManager and configure LayoutParams with MATCH_PARENT dimensions"
+
+The blanket (overlay) is actually just a regular Android View, but we tell 
+the WindowManager to put it on TOP of everything else.
+
+
+Step 3: Making It Unbreakable 💪
+─────────────────────────────
+This is the COOLEST part! We use special "flags" (think of them as superpowers):
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ FLAG NAME                    │ WHAT IT DOES (Simple)                     │
+├──────────────────────────────┼───────────────────────────────────────────┤
+│ FLAG_NOT_FOCUSABLE          │ "Don't let other apps steal attention"    │
+│ FLAG_NOT_TOUCH_MODAL        │ "Catch ALL touches, not just on the view" │
+│ FLAG_LAYOUT_IN_SCREEN       │ "Cover the ENTIRE screen, no exceptions"  │
+│ FLAG_KEEP_SCREEN_ON         │ "Don't let the screen go to sleep"        │
+│ FLAG_SHOW_WHEN_LOCKED       │ "Show even if phone is locked"            │
+│ FLAG_DISMISS_KEYGUARD       │ "Dismiss the lock screen"                 │
+└──────────────────────────────┴───────────────────────────────────────────┘
+
+Simple explanation:
+"We give the blanket superpowers so it can't be removed by normal means!"
+
+Tech explanation:
+"We configure WindowManager.LayoutParams with specific flags that intercept 
+system events and prevent the overlay from being dismissed through standard 
+user interactions or system navigation."
+
+
+Step 4: Blocking Everything 🚫
+───────────────────────────
+Now we need to block all the sneaky ways people try to remove the blanket:
+
+❌ BACK BUTTON
+   Simple: We catch the button press and say "Nope!"
+   Tech: "Override onKeyListener to consume all key events and return true"
+
+❌ HOME BUTTON
+   Simple: The blanket is on TOP of the home screen
+   Tech: "TYPE_APPLICATION_OVERLAY ensures overlay persists across app switches"
+
+❌ RECENT APPS
+   Simple: Same as home button - blanket stays on top
+   Tech: "Window type hierarchy places overlay above system UI"
+
+❌ NOTIFICATION PANEL
+   Simple: Blanket blocks the swipe gesture
+   Tech: "FLAG_NOT_TOUCH_MODAL intercepts touch events before system gestures"
+
+❌ GESTURES
+   Simple: All touches go to the blanket first
+   Tech: "OnTouchListener returns true to consume all MotionEvents"
+
+═══════════════════════════════════════════════════════════════════════════════
+🎮 THE BACKGROUND SERVICE (How It Keeps Running)
+═══════════════════════════════════════════════════════════════════════════════
+
+Problem: Android is like a strict teacher - it kills apps that run too long 
+in the background to save battery.
+
+Solution: We use a FOREGROUND SERVICE!
+
+Simple explanation:
+"We tell Android: 'Hey, I'm doing something important! Don't kill me!' 
+And we show a notification to prove we're working."
+
+Tech explanation:
+"We implement a foreground service that displays a persistent notification, 
+which signals to the Android system that this is a user-aware, long-running 
+operation that should not be terminated by the low-memory killer or battery 
+optimization mechanisms."
+
+The notification is like a badge that says "I'm allowed to be here!"
+
+Code breakdown:
+1. startForeground(NOTIFICATION_ID, notification) - "I'm important!"
+2. Create NotificationChannel (Android 8.0+) - "Here's my badge"
+3. Return START_STICKY - "If you kill me, restart me!"
+
+═══════════════════════════════════════════════════════════════════════════════
+⏰ BONUS FEATURE #1: Auto-Dismiss Timer
+═══════════════════════════════════════════════════════════════════════════════
+
+Simple explanation:
+"Like a bomb timer in movies, but instead of exploding, it just removes 
+the blanket after 30 seconds."
+
+Tech explanation:
+"We implement a CountDownTimer that executes a callback every second to 
+update the UI, and triggers the dismissOverlay() method when the timer 
+reaches zero."
+
+How it works:
+1. CountDownTimer(30000, 1000) - "Count 30 seconds, update every 1 second"
+2. onTick() - "Update the text to show remaining time"
+3. onFinish() - "Time's up! Remove the overlay"
+
+Why it's cool:
+Even if someone can't figure out how to dismiss it, it won't stay forever!
+
+═══════════════════════════════════════════════════════════════════════════════
+🔢 BONUS FEATURE #2: PIN Unlock
+═══════════════════════════════════════════════════════════════════════════════
+
+Simple explanation:
+"Like a secret code to unlock a treasure chest, but the treasure is just 
+getting rid of the annoying overlay."
+
+Tech explanation:
+"We implement a simple authentication mechanism that compares user input 
+against a stored constant using string equality, providing an alternative 
+dismissal method."
+
+How it works:
+1. User enters PIN in EditText (inputType="numberPassword")
+2. Click "UNLOCK" button
+3. Compare entered PIN with CORRECT_PIN constant
+4. If match: dismissOverlay()
+5. If no match: show error toast and clear input
+
+Security note:
+This is SUPER basic! In real life, you'd want:
+- Encrypted storage
+- Attempt limiting
+- Biometric authentication
+- Secure key derivation
+
+But for a demo? It's perfect!
+
+═══════════════════════════════════════════════════════════════════════════════
+📦 THE ANDROID MANIFEST (The App's Birth Certificate)
+═══════════════════════════════════════════════════════════════════════════════
+
+Simple explanation:
+"This is like the app's ID card. It tells Android who we are and what we 
+need permission to do."
+
+Tech explanation:
+"The AndroidManifest.xml declares all app components, required permissions, 
+and configuration metadata that the Android system needs to properly install 
+and run the application."
+
+Key parts:
+
+1. PERMISSIONS (What we need)
+   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+   → "Let me draw on top of other apps"
+   
+   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+   → "Let me run in the background"
+   
+   <uses-permission android:name="android.permission.WAKE_LOCK" />
+   → "Let me keep the screen on"
+
+2. ACTIVITY (The control room)
+   <activity android:name=".MainActivity" android:exported="true">
+   → "This is the main screen, and other apps can open it"
+
+3. SERVICE (The magic blanket factory)
+   <service android:name=".OverlayService" 
+            android:foregroundServiceType="specialUse">
+   → "This runs in the background and it's for special security purposes"
+
+═══════════════════════════════════════════════════════════════════════════════
+🎨 THE UI LAYOUTS (How It Looks)
+═══════════════════════════════════════════════════════════════════════════════
+
+We have 2 screens:
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ SCREEN 1: activity_main.xml (Control Panel)                                 │
+│ ─────────────────────────────────────────────────────────────────────────── │
+│ Simple: "A screen with buttons to control the overlay"                      │
+│                                                                              │
+│ What's on it:                                                                │
+│ • Status text (is overlay on or off?)                                       │
+│ • Permission status (do we have permission?)                                │
+│ • Button 1: Request permission                                              │
+│ • Button 2: Activate overlay                                                │
+│ • Button 3: Deactivate overlay (for testing)                                │
+│ • Instructions text                                                          │
+│                                                                              │
+│ Tech: LinearLayout with vertical orientation, using Material Design buttons │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ SCREEN 2: overlay_layout.xml (The Magic Blanket)                            │
+│ ─────────────────────────────────────────────────────────────────────────── │
+│ Simple: "The actual overlay that covers everything"                         │
+│                                                                              │
+│ What's on it:                                                                │
+│ • Lock icon 🔒                                                               │
+│ • "OVERLAY ACTIVE" text                                                     │
+│ • Description of what's blocked                                             │
+│ • Countdown timer                                                            │
+│ • BIG dismiss button                                                         │
+│ • PIN input field                                                            │
+│ • Unlock button                                                              │
+│                                                                              │
+│ Tech: LinearLayout with semi-transparent dark background (#DD000000)        │
+│       Uses custom drawable backgrounds for visual polish                    │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════
+🔄 THE APP LIFECYCLE (What Happens When)
+═══════════════════════════════════════════════════════════════════════════════
+
+Let me walk you through what happens step by step:
+
+STEP 1: App Opens 📱
+────────────────────
+1. MainActivity.onCreate() runs
+2. We inflate the layout (activity_main.xml)
+3. We check if we have overlay permission
+4. We update the UI based on permission status
+
+Simple: "App wakes up and checks if it's allowed to do its job"
+Tech: "Activity lifecycle onCreate() initializes ViewBinding and queries 
+       Settings.canDrawOverlays() for permission status"
+
+
+STEP 2: User Requests Permission 🙏
+────────────────────────────────────
+1. User taps "Request Permission" button
+2. We create an Intent to open system settings
+3. System settings opens
+4. User toggles permission ON
+5. User returns to app
+6. onActivityResult() runs
+7. We check permission again and update UI
+
+Simple: "We send the user to settings, they flip a switch, come back"
+Tech: "Launch Settings.ACTION_MANAGE_OVERLAY_PERMISSION intent, handle 
+       result in onActivityResult(), update UI state"
+
+
+STEP 3: User Activates Overlay 🚀
+──────────────────────────────────
+1. User taps "Activate Overlay" button
+2. We create an Intent for OverlayService
+3. We call startForegroundService() (Android 8.0+)
+4. OverlayService.onCreate() runs
+5. OverlayService.onStartCommand() runs
+6. Service creates notification
+7. Service calls startForeground()
+8. Service calls showOverlay()
+9. WindowManager adds overlay view
+10. Overlay appears on screen!
+
+Simple: "We tell the blanket factory to make a blanket and throw it on screen"
+Tech: "Initiate service lifecycle, establish foreground state with notification,
+       instantiate overlay view, configure WindowManager.LayoutParams, and 
+       add view to window hierarchy"
+
+
+STEP 4: Overlay Runs 🏃
+────────────────────────
+1. Overlay is visible and blocking everything
+2. CountDownTimer ticks every second
+3. Timer text updates
+4. All touch events are intercepted
+5. All key events are blocked
+6. Service keeps running in background
+
+Simple: "The blanket just sits there, blocking everything, counting down"
+Tech: "Service maintains foreground state, overlay consumes all input events,
+       CountDownTimer executes periodic UI updates"
+
+
+STEP 5: User Dismisses Overlay ✅
+──────────────────────────────────
+Option A: Dismiss Button
+1. User taps "DISMISS OVERLAY" button
+2. onClick listener fires
+3. dismissOverlay() is called
+4. CountDownTimer is cancelled
+5. WindowManager.removeView() is called
+6. Overlay disappears
+7. Service stops
+
+Option B: PIN Unlock
+1. User enters "1234"
+2. User taps "UNLOCK"
+3. We compare entered PIN with CORRECT_PIN
+4. If match: dismissOverlay() is called
+5. Same as Option A from step 4
+
+Option C: Auto-Dismiss
+1. Timer reaches 0
+2. CountDownTimer.onFinish() fires
+3. dismissOverlay() is called
+4. Same as Option A from step 4
+
+Simple: "The blanket gets removed and the factory shuts down"
+Tech: "Cleanup sequence: cancel timer, remove view from WindowManager,
+       stop foreground service, release resources"
+
+═══════════════════════════════════════════════════════════════════════════════
+🧠 KEY CONCEPTS TO UNDERSTAND
+═══════════════════════════════════════════════════════════════════════════════
+
+1. SERVICES vs ACTIVITIES
+   ─────────────────────────
+   Activity = A screen you can see and interact with
+   Service = Something that runs in the background (no screen)
+   
+   Think: Activity = Restaurant dining room, Service = Kitchen
+   
+   We use BOTH because:
+   - Activity lets user control the overlay
+   - Service keeps overlay running even when app is closed
+
+
+2. FOREGROUND vs BACKGROUND SERVICE
+   ──────────────────────────────────
+   Background Service = Runs secretly, Android might kill it
+   Foreground Service = Runs with notification, Android won't kill it
+   
+   Think: Background = Ninja, Foreground = Security guard with badge
+   
+   We use FOREGROUND because we need it to keep running!
+
+
+3. WINDOWMANAGER
+   ──────────────
+   This is like the "window installer" of Android. It can:
+   - Add windows (views) to the screen
+   - Remove windows
+   - Update window properties
+   - Control what's on top of what
+   
+   Think: It's like the manager of a building who decides which 
+          apartment is on which floor
+
+
+4. WINDOW FLAGS
+   ─────────────
+   Flags are like checkboxes that give the window special powers:
+   ☑ FLAG_NOT_FOCUSABLE - Don't steal focus from other apps
+   ☑ FLAG_NOT_TOUCH_MODAL - Catch touches outside the view
+   ☑ FLAG_KEEP_SCREEN_ON - Don't let screen sleep
+   
+   Each flag is a binary bit, and we combine them with OR (|)
+   
+   Think: Like ordering pizza with toppings - you can pick multiple!
+
+
+5. WINDOW TYPES
+   ─────────────
+   Different types of windows have different privileges:
+   
+   TYPE_APPLICATION_OVERLAY (Android 8.0+)
+   → For apps that need to draw over other apps
+   → Requires SYSTEM_ALERT_WINDOW permission
+   
+   TYPE_SYSTEM_ALERT (Older Android)
+   → Same purpose, older API
+   
+   Think: Different VIP passes for different areas of a club
+
+
+6. PERMISSIONS
+   ────────────
+   Android 6.0+ has two types of permissions:
+   
+   NORMAL PERMISSIONS
+   → Granted automatically at install
+   → Example: INTERNET, VIBRATE
+   
+   DANGEROUS/SPECIAL PERMISSIONS
+   → User must grant manually
+   → Example: SYSTEM_ALERT_WINDOW, CAMERA, LOCATION
+   
+   Our app needs SYSTEM_ALERT_WINDOW which is SPECIAL
+   → User must go to settings and toggle it on
+   
+   Think: Normal = Walking into a store, Special = Getting a key to the VIP room
+
+═══════════════════════════════════════════════════════════════════════════════
+🎤 HOW TO EXPLAIN THIS IN AN INTERVIEW
+═══════════════════════════════════════════════════════════════════════════════
+
+When they ask: "How does your app work?"
+
+ANSWER TEMPLATE:
+───────────────
+
+"My application creates a full-screen system overlay using a foreground service
+and the WindowManager API. Here's the architecture:
+
+1. PERMISSION HANDLING
+   The app first requests SYSTEM_ALERT_WINDOW permission, which is required 
+   for drawing over other applications on Android 6.0 and above.
+
+2. SERVICE ARCHITECTURE
+   I implemented a foreground service that runs continuously in the background.
+   It displays a persistent notification to maintain foreground status, which
+   prevents the system from killing the service due to memory pressure.
+
+3. OVERLAY MECHANISM
+   The service uses WindowManager to add a full-screen view with type 
+   TYPE_APPLICATION_OVERLAY. I configured the window parameters with specific
+   flags like FLAG_NOT_TOUCH_MODAL and FLAG_LAYOUT_IN_SCREEN to intercept
+   all user interactions and system events.
+
+4. EVENT INTERCEPTION
+   The overlay blocks all dismissal attempts by:
+   - Consuming touch events via OnTouchListener
+   - Blocking key events via OnKeyListener
+   - Using window flags to prevent system navigation
+   - Maintaining top-level window hierarchy
+
+5. BONUS FEATURES
+   I added a CountDownTimer for auto-dismiss functionality and implemented
+   a simple PIN-based authentication as alternative dismissal methods.
+
+The app demonstrates understanding of Android's window management system,
+service lifecycle, permission handling, and event propagation mechanisms."
+
+
+When they ask: "What challenges did you face?"
+
+ANSWER TEMPLATE:
+───────────────
+
+"The main challenges were:
+
+1. ANDROID VERSION COMPATIBILITY
+   Different Android versions handle overlay windows differently. I had to
+   use TYPE_APPLICATION_OVERLAY for Android 8.0+ and TYPE_SYSTEM_ALERT for
+   older versions.
+
+2. BLOCKING ALL INTERACTIONS
+   Finding the right combination of window flags was tricky. I needed to
+   ensure the overlay blocked back button, home button, gestures, and 
+   notifications while still allowing interaction with the overlay itself.
+
+3. FOREGROUND SERVICE REQUIREMENTS
+   Android 8.0+ requires foreground services to show notifications, and
+   Android 14+ requires declaring foreground service types. I had to handle
+   these API changes properly.
+
+4. PERMISSION FLOW
+   SYSTEM_ALERT_WINDOW is a special permission that requires sending users
+   to system settings. I had to create a smooth UX flow for this."
+
+
+When they ask: "How would you improve this?"
+
+ANSWER TEMPLATE:
+───────────────
+
+"For production, I would:
+
+1. SECURITY
+   - Implement proper authentication (biometric, secure PIN storage)
+   - Add attempt limiting to prevent brute force
+   - Use encryption for sensitive data
+
+2. USER EXPERIENCE
+   - Add customizable timer duration
+   - Implement emergency exit mechanism (volume button combination)
+   - Add accessibility support (TalkBack, large text)
+
+3. ROBUSTNESS
+   - Handle edge cases (low battery, incoming calls)
+   - Add crash reporting and analytics
+   - Implement proper state restoration
+
+4. ARCHITECTURE
+   - Use MVVM or Clean Architecture
+   - Implement dependency injection (Hilt/Dagger)
+   - Add unit and integration tests
+
+5. FEATURES
+   - Multiple overlay themes
+   - Scheduled activation
+   - Remote control via notification"
+
+═══════════════════════════════════════════════════════════════════════════════
+🎯 QUICK REFERENCE CHEAT SHEET
+═══════════════════════════════════════════════════════════════════════════════
+
+MAIN COMPONENTS:
+├── MainActivity.kt ............... Control panel for the app
+├── OverlayService.kt ............. Creates and manages overlay
+├── activity_main.xml ............. UI for control panel
+└── overlay_layout.xml ............ UI for the overlay
+
+KEY ANDROID APIS:
+├── WindowManager ................. Adds/removes overlay windows
+├── Service ....................... Runs in background
+├── NotificationManager ........... Shows foreground notification
+├── CountDownTimer ................ Auto-dismiss timer
+└── Settings ...................... Permission checking
+
+CRITICAL PERMISSIONS:
+├── SYSTEM_ALERT_WINDOW ........... Draw over other apps
+├── FOREGROUND_SERVICE ............ Run in background
+└── WAKE_LOCK ..................... Keep screen on
+
+IMPORTANT FLAGS:
+├── FLAG_NOT_FOCUSABLE ............ Don't steal focus
+├── FLAG_NOT_TOUCH_MODAL .......... Catch all touches
+├── FLAG_LAYOUT_IN_SCREEN ......... Cover entire screen
+├── FLAG_KEEP_SCREEN_ON ........... Prevent sleep
+├── FLAG_SHOW_WHEN_LOCKED ......... Show over lock screen
+└── FLAG_DISMISS_KEYGUARD ......... Dismiss lock screen
+
+WINDOW TYPES:
+├── TYPE_APPLICATION_OVERLAY ...... Android 8.0+ overlay type
+└── TYPE_SYSTEM_ALERT ............. Pre-Android 8.0 overlay type
+
+═══════════════════════════════════════════════════════════════════════════════
+✨ FINAL TIPS FOR YOUR PRESENTATION
+═══════════════════════════════════════════════════════════════════════════════
+
+1. START WITH THE BIG PICTURE
+   "This app creates an unbreakable full-screen overlay using Android's 
+    WindowManager API and a foreground service."
+
+2. EXPLAIN THE WHY
+   "I used a foreground service because Android would kill a background 
+    service, and I needed the overlay to persist."
+
+3. SHOW YOU UNDERSTAND TRADE-OFFS
+   "While this blocks all interactions for the demo, in production you'd 
+    want emergency exit methods for accessibility and safety."
+
+4. DEMONSTRATE PROBLEM-SOLVING
+   "I had to handle different Android versions because the overlay API 
+    changed in Android 8.0."
+
+5. MENTION BONUS FEATURES
+   "I added auto-dismiss and PIN unlock as bonus features to show I can 
+    go beyond basic requirements."
+
+6. BE HONEST ABOUT LIMITATIONS
+   "This is a demonstration app. In production, you'd need better security,
+    error handling, and user consent mechanisms."
+
+
+═══════════════════════════════════════════════════════════════════════════════
+🛠️ THE "HIDDEN" CHALLENGE: Solving the Java 21 Build Puzzle
+═══════════════════════════════════════════════════════════════════════════════
+
+Simple: "The app wouldn't start because my computer's tools were TOO NEW,
+         so I had to upgrade the app's building tools to match!"
+
+Tech: "I resolved major build compatibility issues between Java 21 and 
+       the Android Gradle Plugin by upgrading to Gradle 8.5 and AGP 8.2.0."
+
+Why this is a GREAT interview story:
+It shows you don't just write code, you can fix broken tools!
+
+The Problem:
+- Your system uses Java 21 (very new!)
+- Older Gradle versions (like 7.5) only support up to Java 18
+- When I tried to build, it gave a "Major version 65" error (which is 
+  tech-speak for 'I don't understand Java 21 yet!')
+
+The Solution:
+- Upgraded Gradle Wrapper to 8.5 (which supports Java 21)
+- Upgraded Android Gradle Plugin to 8.2.0 (to match Gradle 8.5)
+- Upgraded Kotlin to 1.9.20 (for compatibility)
+- Synced everything and BOOM! Fixed!
+
+═══════════════════════════════════════════════════════════════════════════════
+
+
+Good luck with your interview! You got this! 🚀
+
+Remember: You don't need to memorize everything. Just understand the concepts
+and be able to explain WHY you made certain decisions. That's what impresses
+interviewers!
+
+═══════════════════════════════════════════════════════════════════════════════

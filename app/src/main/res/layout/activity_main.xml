@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="24dp"
+    android:gravity="center"
+    android:background="@color/background">
+
+    <!-- App Title -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Full-Screen Lock Overlay"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:textColor="@color/primary"
+        android:layout_marginBottom="32dp" />
+
+    <!-- Status Indicator -->
+    <TextView
+        android:id="@+id/tvStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="🟢 OVERLAY DISMISSED"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:textColor="@android:color/holo_green_dark"
+        android:layout_marginBottom="24dp"
+        android:padding="16dp"
+        android:background="@drawable/status_background" />
+
+    <!-- Permission Status -->
+    <TextView
+        android:id="@+id/tvPermissionStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="✗ Overlay Permission: NOT GRANTED"
+        android:textSize="16sp"
+        android:layout_marginBottom="32dp"
+        android:textColor="@color/text_secondary" />
+
+    <!-- Request Permission Button -->
+    <Button
+        android:id="@+id/btnRequestPermission"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="1. Request Overlay Permission"
+        android:textSize="16sp"
+        android:padding="16dp"
+        android:layout_marginBottom="16dp"
+        android:backgroundTint="@color/primary" />
+
+    <!-- Activate Overlay Button -->
+    <Button
+        android:id="@+id/btnActivateOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="2. Activate Overlay"
+        android:textSize="16sp"
+        android:padding="16dp"
+        android:layout_marginBottom="16dp"
+        android:backgroundTint="@color/accent"
+        android:enabled="false" />
+
+    <!-- Deactivate Overlay Button (for testing) -->
+    <Button
+        android:id="@+id/btnDeactivateOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="3. Deactivate Overlay (Testing)"
+        android:textSize="16sp"
+        android:padding="16dp"
+        android:backgroundTint="@color/danger" />
+
+    <!-- Instructions -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Instructions:\n1. Grant overlay permission\n2. Activate the overlay\n3. Try to dismiss it (you can't!)\n4. Use the internal button to dismiss\n\nBonus Features:\n• Auto-dismiss after 30 seconds\n• PIN unlock (default: 1234)"
+        android:textSize="14sp"
+        android:layout_marginTop="32dp"
+        android:padding="16dp"
+        android:background="@drawable/info_background"
+        android:textColor="@color/text_secondary"
+        android:lineSpacingExtra="4dp" />
+
+</LinearLayout>
